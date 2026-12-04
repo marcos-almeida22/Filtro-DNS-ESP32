@@ -1,0 +1,15 @@
+# PlatformIO: compilación y dependencias descargadas
+.pio/
+
+# Configuración del editor generada automáticamente (rutas de tu PC)
+.vscode/
+
+# Credenciales: nunca se suben
+src/secrets.h
+
+# Blocklists generadas por tools/ (se reconstruyen con el script)
+data/*.bin
+
+# Archivos del sistema
+Thumbs.db
+.DS_Store
