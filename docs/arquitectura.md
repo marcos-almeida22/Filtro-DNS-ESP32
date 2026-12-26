@@ -54,6 +54,15 @@ Todo lo relacionado con paquetes DNS y la decisión sobre cada consulta. Tres pa
 ### dns_cache
 Guarda las respuestas del upstream hasta que caduca su TTL (máx. 1 h). Tabla de tamaño fijo en PSRAM, sustituye la entrada menos usada. No cachea errores ni respuestas truncadas. Lógica pura, probada en PC.
 
+### stats
+Cuenta lo que hace el filtro para mostrarlo en el panel web (y, más adelante, en una app móvil). Lógica pura, probada en PC.
+- Contadores por resultado: bloqueadas, respondidas desde la caché, reenviadas con respuesta, reenviadas sin respuesta del upstream y paquetes inválidos. El total de consultas no incluye los inválidos.
+- Contadores por tipo de consulta: A, AAAA y otros.
+- Dos rankings de 32 huecos (dominios más consultados y más bloqueados) con el algoritmo Space-Saving: si la tabla está llena, el dominio nuevo sustituye al de menor cuenta y hereda su contador más uno. La memoria no crece nunca, y las cuentas de dominios poco frecuentes pueden salir algo infladas.
+- La estructura `Stats` ocupa unos 17 KB (guarda los nombres), así que se declara global o estática.
+- Los datos viven en RAM y se pierden al reiniciar. Si el servidor DNS y el panel web usan tareas distintas, el código de hardware debe proteger el acceso con un mutex.
+- Funciones: `stats_reset`, `stats_record`, `stats_total_queries`, `stats_top_list`.
+
 ### tools/build_blocklist.py
 Se ejecuta en el PC, no en la placa. Convierte listas de texto (formato hosts o un dominio por línea) en el `blocklist.bin`.
 - Ignora comentarios, líneas inválidas y nombres como `localhost`.
