@@ -49,10 +49,20 @@ Guarda la lista de dominios bloqueados de forma compacta y la consulta con rapid
 Todo lo relacionado con paquetes DNS y la decisión sobre cada consulta. Tres partes:
 - `dns_packet`: lee la primera pregunta de una consulta (nombre en minúsculas, tipo y clase). Rechaza paquetes de menos de 12 bytes, respuestas (bit QR), etiquetas de más de 63 bytes, nombres de más de 253 y punteros de compresión en la pregunta. Nunca debe leer fuera del buffer.
 - `dns_response`: construye la respuesta de bloqueo a partir de la consulta original. Modo por defecto `BLOCK_NULL_IP`: `0.0.0.0` (TTL 60 s) para consultas A y respuesta vacía sin error para AAAA y el resto de tipos. Modo alternativo `BLOCK_NXDOMAIN`.
-- `dns_handler`: dentro de `dns_core`; une el parser, la blocklist y la respuesta de bloqueo, y decide si bloquear, reenviar o ignorar cada consulta. Lógica pura, probada en PC.
+- `dns_handler`: dentro de `dns_core`; une el parser, la blocklist y la respuesta de bloqueo, y decide si bloquear, reenviar o ignorar cada consulta. Lógica pura, probada en PC. Orden de decisión:
+  1. Paquete inválido → ignorar.
+  2. Clase distinta de IN → reenviar sin tocar nada.
+  3. Dominio bloqueado (o subdominio) → responder con el bloqueo. Va antes que la caché, así que un dominio bloqueado nunca se sirve de ella.
+  4. Respuesta vigente en la caché → responder con ella (con el ID de la consulta nueva, los TTL descontados y la pregunta repetida tal como la envió el cliente).
+  5. En cualquier otro caso → reenviar al upstream.
+  Si la respuesta de bloqueo no cabe en el buffer, la consulta se reenvía en lugar de quedarse sin contestar.
+  - `dns_response_matches_query`: comprueba que una respuesta del upstream corresponde a la consulta (mismo ID, es una respuesta, misma pregunta sin distinguir mayúsculas).
+  - `dns_store_upstream_response`: valida la respuesta con la función anterior y la guarda en la caché. Evita que una respuesta falsa o de otra consulta envenene la caché.
+  - Limitación: la clave de la caché no incluye el bit RD ni el uso de EDNS. 
 
 ### dns_cache
 Guarda las respuestas del upstream hasta que caduca su TTL (máx. 1 h). Tabla de tamaño fijo en PSRAM, sustituye la entrada menos usada. No cachea errores ni respuestas truncadas. Lógica pura, probada en PC.
+Se usa desde `dns_handler`, que la consulta antes de reenviar y la rellena con las respuestas validadas del upstream.
 
 ### stats
 Cuenta lo que hace el filtro para mostrarlo en el panel web (y, más adelante, en una app móvil). Lógica pura, probada en PC.
