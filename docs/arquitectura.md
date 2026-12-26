@@ -73,6 +73,15 @@ Cuenta lo que hace el filtro para mostrarlo en el panel web (y, más adelante, e
 - Los datos viven en RAM y se pierden al reiniciar. Si el servidor DNS y el panel web usan tareas distintas, el código de hardware debe proteger el acceso con un mutex.
 - Funciones: `stats_reset`, `stats_record`, `stats_total_queries`, `stats_top_list`.
 
+### net_manager
+Mantiene la placa conectada al WiFi (modo estación). Módulo de hardware: no tiene tests automáticos, se prueba con la placa.
+- `net_begin` inicia la conexión sin bloquear; `net_wait_connected` espera con tiempo máximo si hace falta; `net_update` se llama desde el `loop()`.
+- Si la conexión se cae, reintenta con espera creciente (5 s, 10 s, 20 s, 40 s, máximo 60 s) y cuenta las caídas.
+- Desactiva el ahorro de energía del WiFi para reducir la latencia de cada consulta DNS.
+- No usa IP fija: la placa recibe la IP por DHCP y la reserva se hace en el router.
+- Expone el estado: conexión, IP, puerta de enlace, señal (dBm) y número de caídas.
+- Solo guarda punteros a los datos de `NetConfig`, que vienen de `secrets.h` a través de `main.cpp`.
+
 ### tools/build_blocklist.py
 Se ejecuta en el PC, no en la placa. Convierte listas de texto (formato hosts o un dominio por línea) en el `blocklist.bin`.
 - Ignora comentarios, líneas inválidas y nombres como `localhost`.
