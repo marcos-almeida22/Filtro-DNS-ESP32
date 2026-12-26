@@ -56,5 +56,5 @@ en el otro, para que el panel nunca retrase una respuesta DNS.
 
 - Particiones (`partitions.csv` propio con particion `blocklist`).
 - WiFi vs Ethernet (W5500).
-- Respuesta de bloqueo por defecto: `0.0.0.0` o `NXDOMAIN`.
+- Respuesta de bloqueo: `0.0.0.0` para consultas A y respuesta vacía (NOERROR, sin registros) para AAAA y otros tipos. NXDOMAIN quedará como modo alternativo en `dns_core`. 
 - Politica cuando falla el upstream o la blocklist no esta disponible.
