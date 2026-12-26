@@ -34,6 +34,46 @@ Regla: la logica pura (parseo, hash, busqueda, cache, stats) no incluye cabecera
 para poder probarla con `pio test -e native`. Lo que toca hardware va en `net_manager`,
 `dns_forwarder`, `webui` y `config`, y `src/main.cpp` solo conecta las piezas.
 
+## Descripciones de modulos y partes de ellos
+
+### blocklist
+Guarda la lista de dominios bloqueados de forma compacta y la consulta con rapidez.
+- Cada dominio se convierte en un hash de 40 bits (FNV-1a de 64 bits recortado), así que cada entrada ocupa 5 bytes.
+- Formato del fichero `blocklist.bin`: cabecera de 16 bytes (`BLK1`, número de entradas en little-endian y 8 bytes reservados) seguida de las entradas, ordenadas, sin duplicados y en big-endian.
+- Búsqueda binaria sobre los hashes. Se comprueba el dominio y sus dominios padre (`cdn.tracker.net` se bloquea si lo está `tracker.net`), pero nunca el TLD solo.
+- Riesgo conocido: colisiones de hash entre dos dominios distintos. Con 40 bits y listas de cientos de miles de dominios son muy raras, y el script generador las cuenta.
+- Funciones: `blocklist_hash`, `blocklist_init`, `blocklist_contains_hash`, `blocklist_is_blocked`.
+- Lógica pura, probada en PC.
+
+### dns_core
+Todo lo relacionado con paquetes DNS y la decisión sobre cada consulta. Tres partes:
+- `dns_packet`: lee la primera pregunta de una consulta (nombre en minúsculas, tipo y clase). Rechaza paquetes de menos de 12 bytes, respuestas (bit QR), etiquetas de más de 63 bytes, nombres de más de 253 y punteros de compresión en la pregunta. Nunca debe leer fuera del buffer.
+- `dns_response`: construye la respuesta de bloqueo a partir de la consulta original. Modo por defecto `BLOCK_NULL_IP`: `0.0.0.0` (TTL 60 s) para consultas A y respuesta vacía sin error para AAAA y el resto de tipos. Modo alternativo `BLOCK_NXDOMAIN`.
+- `dns_handler`: dentro de `dns_core`; une el parser, la blocklist y la respuesta de bloqueo, y decide si bloquear, reenviar o ignorar cada consulta. Lógica pura, probada en PC.
+
+### dns_cache
+Guarda las respuestas del upstream hasta que caduca su TTL (máx. 1 h). Tabla de tamaño fijo en PSRAM, sustituye la entrada menos usada. No cachea errores ni respuestas truncadas. Lógica pura, probada en PC.
+
+### tools/build_blocklist.py
+Se ejecuta en el PC, no en la placa. Convierte listas de texto (formato hosts o un dominio por línea) en el `blocklist.bin`.
+- Ignora comentarios, líneas inválidas y nombres como `localhost`.
+- Pasa todo a minúsculas, elimina duplicados y ordena los hashes.
+- Al terminar indica cuántos dominios válidos hay, cuántas líneas se descartaron y cuántas colisiones hubo.
+
+### platform.ini
+Define dos entornos:
+- `esp32s3`: la placa real (ESP32-S3 N16R8, Arduino, flash de 16 MB, PSRAM octal, puerto serie por el USB nativo).
+- `native`: compila y ejecuta los tests en el PC, sin placa.
+
+### Test
+- Framework Unity, un test por carpeta en `test/` (`test_blocklist`, `test_dns_packet`, `test_dns_response`, `test_dns_handler`, `test_dns_cache`).
+- Se ejecutan en el PC con `pio test -e native` (o `-f test_nombre` para una sola carpeta). Nunca se suben a la placa.
+- Solo cubren la lógica pura. El código que depende del hardware solo se puede probar con la placa.
+
+### Configuración y secrets.h
+- WiFi, hostname y DNS upstream van en `src/secrets.h`, que no se sube a Git. El repo incluye `src/secrets.h.example` como plantilla.
+- Solo `src/main.cpp` incluye `secrets.h` y pasa los valores a los módulos, para que `lib/` no dependa de él y los tests en PC funcionen sin ese archivo.
+
 ## Almacenamiento de la blocklist
 
 - Fichero binario de hashes de 40 bits (5 bytes) ordenados, generado en el PC con `tools/`.
