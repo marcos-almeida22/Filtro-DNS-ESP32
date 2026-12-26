@@ -51,10 +51,10 @@ en el otro, para que el panel nunca retrase una respuesta DNS.
 - Chip: ESP32-S3 N16R8, priorizando funcionalidad y margen a largo plazo.
 - Framework: Arduino sobre PlatformIO (se puede pasar a ESP-IDF si el rendimiento lo exige).
 - Sin SQLite ni formatos complejos de listas: hashes ordenados en flash.
+- Respuesta de bloqueo: `0.0.0.0` para consultas A y respuesta vacía (NOERROR, sin registros) para AAAA y otros tipos. NXDOMAIN quedará como modo alternativo en `dns_core`. 
 
 ## Pendiente de decidir
 
 - Particiones (`partitions.csv` propio con particion `blocklist`).
 - WiFi vs Ethernet (W5500).
-- Respuesta de bloqueo: `0.0.0.0` para consultas A y respuesta vacía (NOERROR, sin registros) para AAAA y otros tipos. NXDOMAIN quedará como modo alternativo en `dns_core`. 
 - Politica cuando falla el upstream o la blocklist no esta disponible.
