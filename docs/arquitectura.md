@@ -92,6 +92,19 @@ Servidor DNS de la placa. Módulo de hardware: no tiene tests automáticos, se p
 - Limitaciones: sin TCP, consultas de más de 512 bytes y respuestas de más de 1500 bytes descartadas, y sin SERVFAIL cuando falla el upstream.
 - Funciones: `dns_forwarder_begin`, `dns_forwarder_update`, `dns_forwarder_stats`, `dns_forwarder_clear_cache`.
 
+### config: blocklist_storage
+Carga la lista de bloqueo desde la flash. Módulo de hardware: no tiene tests automáticos, se prueba con la placa.
+- La lista (`data/blocklist.bin`, generada por `tools/build_blocklist.py`) se guarda en la partición LittleFS con `pio run -t uploadfs` y se copia a la PSRAM al arrancar.
+- Valida el fichero (cabecera y tamaño) y no modifica la lista actual si algo falla. Se puede recargar llamando de nuevo a la función.
+- Las listas de texto originales van en `listas/` (fuera de git y de `data/`, porque todo `data/` se copia a la flash).
+- Capacidad: la partición de datos ronda los 3,4 MB, unos 600.000 dominios.
+
+### src/main.cpp
+Solo conecta los módulos: WiFi (`net_manager`), carga de la lista (`blocklist_storage`) y servidor DNS (`dns_forwarder`).
+- Si la lista no se puede cargar, el filtro arranca igualmente sin bloquear nada, para que la red siga funcionando.
+- Si no hay WiFi al arrancar (por ejemplo, tras un corte de luz), reintenta iniciar el filtro cada 5 segundos.
+- `MODO_DEPURACION` a 1 imprime estado y una línea por consulta; a 0 no imprime nada, que es el modo para uso normal sin portátil.
+
 ### tools/build_blocklist.py
 Se ejecuta en el PC, no en la placa. Convierte listas de texto (formato hosts o un dominio por línea) en el `blocklist.bin`.
 - Ignora comentarios, líneas inválidas y nombres como `localhost`.
@@ -130,6 +143,7 @@ en el otro, para que el panel nunca retrase una respuesta DNS.
 - Framework: Arduino sobre PlatformIO (se puede pasar a ESP-IDF si el rendimiento lo exige).
 - Sin SQLite ni formatos complejos de listas: hashes ordenados en flash.
 - Respuesta de bloqueo: `0.0.0.0` para consultas A y respuesta vacía (NOERROR, sin registros) para AAAA y otros tipos. NXDOMAIN quedará como modo alternativo en `dns_core`. 
+- La lista de bloqueo se guarda en LittleFS y se carga en PSRAM al arrancar. Lista inicial: StevenBlack/hosts (unos 150.000 dominios).
 
 ## Pendiente de decidir
 

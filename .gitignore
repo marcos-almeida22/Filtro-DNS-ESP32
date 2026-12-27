@@ -14,5 +14,5 @@ data/*.bin
 Thumbs.db
 .DS_Store
 
-# secrets.h con datos del wifi
-src/secrets.h
+# Excluimos la carpeta con la lista de dominios
+/listas

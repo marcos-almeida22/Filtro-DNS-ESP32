@@ -21,6 +21,9 @@ static uint8_t g_query[QUERY_BUF];
 static uint8_t g_reply[REPLY_BUF];
 static uint8_t g_resp[UPSTREAM_BUF];
 
+static DnsCacheEntry* g_cache_mem = nullptr;
+static uint32_t g_cache_len = 0;
+
 static uint64_t ahora_ms() {
   return (uint64_t)(esp_timer_get_time() / 1000);
 }
@@ -79,17 +82,20 @@ bool dns_forwarder_begin(const DnsForwarderConfig& cfg) {
   if (g_started) return true;
   if (!cfg.blocklist) return false;
   g_cfg = cfg;
-  stats_reset(g_stats);
 
-  size_t entradas = cfg.cache_entries;
-  DnsCacheEntry* mem = (DnsCacheEntry*)heap_caps_malloc(entradas * sizeof(DnsCacheEntry),
-                                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!mem) {                              // sin PSRAM: cache pequena en el heap normal
-    entradas = 32;
-    mem = (DnsCacheEntry*)malloc(entradas * sizeof(DnsCacheEntry));
+  if (!g_cache_mem) {                      // la cache se reserva una sola vez, aunque se reintente
+    size_t entradas = cfg.cache_entries;
+    g_cache_mem = (DnsCacheEntry*)heap_caps_malloc(entradas * sizeof(DnsCacheEntry),
+                                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!g_cache_mem) {                    // sin PSRAM: cache pequena en el heap normal
+      entradas = 32;
+      g_cache_mem = (DnsCacheEntry*)malloc(entradas * sizeof(DnsCacheEntry));
+    }
+    if (!g_cache_mem) return false;
+    g_cache_len = (uint32_t)entradas;
+    dns_cache_init(g_cache, g_cache_mem, g_cache_len);
+    stats_reset(g_stats);
   }
-  if (!mem) return false;
-  dns_cache_init(g_cache, mem, (uint32_t)entradas);
 
   if (!g_server.begin(DNS_PORT)) return false;
   if (!g_upstream.begin(0)) return false;
