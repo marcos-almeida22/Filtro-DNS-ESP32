@@ -70,10 +70,10 @@ void loop() {
   if (millis() - ultimo >= 30000) {
     ultimo = millis();
     const Stats& s = dns_forwarder_stats();
-    Serial.printf("--- IP %s | consultas %u | bloqueadas %u | cache %u | reenviadas %u | sin respuesta %u | invalidas %u\n",
-                  net_local_ip().toString().c_str(), (unsigned)stats_total_queries(s),
-                  (unsigned)s.blocked, (unsigned)s.cache_hits, (unsigned)s.forwarded,
-                  (unsigned)s.upstream_fail, (unsigned)s.invalid);
+    Serial.printf("--- IP %s | lista %u dominios | consultas %u | bloqueadas %u | cache %u | reenviadas %u | sin respuesta %u | invalidas %u\n",
+                  net_local_ip().toString().c_str(), (unsigned)g_bl.count,
+                  (unsigned)stats_total_queries(s), (unsigned)s.blocked, (unsigned)s.cache_hits,
+                  (unsigned)s.forwarded, (unsigned)s.upstream_fail, (unsigned)s.invalid);
   }
 #endif
 }
